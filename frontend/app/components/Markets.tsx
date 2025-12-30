@@ -8,8 +8,10 @@ import { useRouter } from "next/navigation";
 export const Markets = () => {
   const [tickers, setTickers] = useState<Ticker[]>();
 
-  useEffect(() => {
-    getTickers().then((m) => setTickers(m));
+useEffect(() => {
+    getTickers().then((m) => {
+      setTickers(Array.isArray(m) ? m : []);
+    });
   }, []);
 
   return (

@@ -1,5 +1,8 @@
+
+import "dotenv/config";
 import { createClient, } from "redis";
 import { Engine } from "./trade/Engine";
+
 
 
 async function main() {

@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// NextAuth will automatically create these tables:
+// accounts, sessions, users, verification_tokens
+
+// Add your exchange-specific models here
+model UserBalance {
+  id            String   @id @default(cuid())
+  userId        String   // Links to NextAuth users.id
+  currency      String
+  available     Float    @default(0)
+  locked        Float    @default(0)
+  total         Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([userId, currency])
+}
+
+model UserOrder {
+  id               String   @id @default(cuid())
+  userId           String
+  market           String
+  side             String   // "buy" or "sell"
+  type             String   // "limit" or "market"
+  price            Float?
+  quantity         Float
+  filledQuantity   Float   @default(0)
+  status           String   @default("pending") // pending, partial, filled, cancelled
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model UserTrade {
+  id            String   @id @default(cuid())
+  userId        String
+  orderId       String
+  market        String
+  side          String
+  price         Float
+  quantity      Float
+  fee           Float    @default(0)
+  timestamp     DateTime @default(now())
+}
