@@ -43,9 +43,8 @@ orderRouter.get("/open", async (req, res) => {
         market: req.query.market as string,
       },
     });
-    // res.json(response.payload);
-    res.send("hello");
+    res.json(response.payload);
   } catch (error) {
-    res.send("somethign wrong");
+    res.send("something wrong");
   }
 });
