@@ -86,15 +86,17 @@ export function Depth({ market }: {market: string}) {
     return <div>
         <TableHeader />
         {asks && <AskTable asks={asks} />}
-        {price && <div>{price}</div>}
+        {price && <div className="text-center py-2 bg-slate-800/50 border-y border-slate-700">
+            <span className="text-sm font-bold text-accentBlue">{price}</span>
+        </div>}
         {bids && <BidTable bids={bids} />}
     </div>
 }
 
 function TableHeader() {
-    return <div className="flex justify-between text-xs">
-    <div className="text-white">Price</div>
-    <div className="text-slate-500">Size</div>
-    <div className="text-slate-500">Total</div>
-</div>
+    return <div className="flex justify-between text-xs px-2 py-1 border-b border-slate-700">
+        <div className="text-slate-400 font-medium">Price</div>
+        <div className="text-slate-400 font-medium">Size</div>
+        <div className="text-slate-400 font-medium">Total</div>
+    </div>
 }

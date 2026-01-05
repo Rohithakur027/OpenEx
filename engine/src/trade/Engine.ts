@@ -36,7 +36,20 @@ export class Engine {
             this.orderbooks = snapshotSnapshot.orderbooks.map((o: any) => new Orderbook(o.baseAsset, o.bids, o.asks, o.lastTradeId, o.currentPrice));
             this.balances = new Map(snapshotSnapshot.balances);
         } else {
-            this.orderbooks = [new Orderbook(`TATA`, [], [], 0, 0)];
+            this.orderbooks = [
+                new Orderbook(`TATA`, [], [], 0, 0),
+                new Orderbook(`RELIANCE`, [], [], 0, 0),
+                new Orderbook(`INFY`, [], [], 0, 0),
+                new Orderbook(`HDFC`, [], [], 0, 0),
+                new Orderbook(`ICICI`, [], [], 0, 0),
+                new Orderbook(`ITC`, [], [], 0, 0),
+                new Orderbook(`WIPRO`, [], [], 0, 0),
+                new Orderbook(`TCS`, [], [], 0, 0),
+                new Orderbook(`BAJAJ`, [], [], 0, 0),
+                new Orderbook(`MARUTI`, [], [], 0, 0),
+                new Orderbook(`KOTAK`, [], [], 0, 0),
+                new Orderbook(`AXIS`, [], [], 0, 0)
+            ];
             this.setBaseBalances();
         }
         setInterval(() => {
@@ -406,6 +419,50 @@ export class Engine {
             "TATA": {
                 available: 10000000,
                 locked: 0
+            },
+            "RELIANCE": {
+                available: 10000000,
+                locked: 0
+            },
+            "INFY": {
+                available: 10000000,
+                locked: 0
+            },
+            "HDFC": {
+                available: 10000000,
+                locked: 0
+            },
+            "ICICI": {
+                available: 10000000,
+                locked: 0
+            },
+            "ITC": {
+                available: 10000000,
+                locked: 0
+            },
+            "WIPRO": {
+                available: 10000000,
+                locked: 0
+            },
+            "TCS": {
+                available: 10000000,
+                locked: 0
+            },
+            "BAJAJ": {
+                available: 10000000,
+                locked: 0
+            },
+            "MARUTI": {
+                available: 10000000,
+                locked: 0
+            },
+            "KOTAK": {
+                available: 10000000,
+                locked: 0
+            },
+            "AXIS": {
+                available: 10000000,
+                locked: 0
             }
         });
 
@@ -417,6 +474,50 @@ export class Engine {
             "TATA": {
                 available: 10000000,
                 locked: 0
+            },
+            "RELIANCE": {
+                available: 10000000,
+                locked: 0
+            },
+            "INFY": {
+                available: 10000000,
+                locked: 0
+            },
+            "HDFC": {
+                available: 10000000,
+                locked: 0
+            },
+            "ICICI": {
+                available: 10000000,
+                locked: 0
+            },
+            "ITC": {
+                available: 10000000,
+                locked: 0
+            },
+            "WIPRO": {
+                available: 10000000,
+                locked: 0
+            },
+            "TCS": {
+                available: 10000000,
+                locked: 0
+            },
+            "BAJAJ": {
+                available: 10000000,
+                locked: 0
+            },
+            "MARUTI": {
+                available: 10000000,
+                locked: 0
+            },
+            "KOTAK": {
+                available: 10000000,
+                locked: 0
+            },
+            "AXIS": {
+                available: 10000000,
+                locked: 0
             }
         });
 
@@ -426,6 +527,50 @@ export class Engine {
                 locked: 0
             },
             "TATA": {
+                available: 10000000,
+                locked: 0
+            },
+            "RELIANCE": {
+                available: 10000000,
+                locked: 0
+            },
+            "INFY": {
+                available: 10000000,
+                locked: 0
+            },
+            "HDFC": {
+                available: 10000000,
+                locked: 0
+            },
+            "ICICI": {
+                available: 10000000,
+                locked: 0
+            },
+            "ITC": {
+                available: 10000000,
+                locked: 0
+            },
+            "WIPRO": {
+                available: 10000000,
+                locked: 0
+            },
+            "TCS": {
+                available: 10000000,
+                locked: 0
+            },
+            "BAJAJ": {
+                available: 10000000,
+                locked: 0
+            },
+            "MARUTI": {
+                available: 10000000,
+                locked: 0
+            },
+            "KOTAK": {
+                available: 10000000,
+                locked: 0
+            },
+            "AXIS": {
                 available: 10000000,
                 locked: 0
             }

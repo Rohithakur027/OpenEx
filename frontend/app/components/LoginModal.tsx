@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
@@ -10,11 +10,23 @@ interface LoginModalProps {
 
 export const LoginModal = ({ onClose }: LoginModalProps) => {
   const [isEmailLogin, setIsEmailLogin] = useState(false);
+  const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
+
+  // Clear form when switching between login and signup
+  useEffect(() => {
+    setEmail("");
+    setPassword("");
+    setName("");
+    setConfirmPassword("");
+    setError("");
+  }, [isSignup, isEmailLogin]);
 
   const handleGoogleLogin = async () => {
     try {
@@ -53,7 +65,7 @@ export const LoginModal = ({ onClose }: LoginModalProps) => {
       if (result?.error) {
         setError("Invalid email or password");
       } else if (result?.ok) {
-        router.push("/");
+        router.push("/profile");
         onClose();
       }
     } catch (err) {
@@ -63,28 +75,91 @@ export const LoginModal = ({ onClose }: LoginModalProps) => {
     }
   };
 
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsLoading(true);
+      setError("");
+
+      // Validate passwords match
+      if (password !== confirmPassword) {
+        setError("Passwords do not match");
+        setIsLoading(false);
+        return;
+      }
+
+      // Validate password strength
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters long");
+        setIsLoading(false);
+        return;
+      }
+
+      // Call signup API
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          name,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || "Failed to create account");
+        return;
+      }
+
+      // Auto-login after successful signup
+      const result = await signIn("credentials", {
+        email,
+        password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        setError("Account created but failed to sign in. Please try logging in.");
+      } else if (result?.ok) {
+        router.push("/profile");
+        onClose();
+      }
+    } catch (err) {
+      setError("An error occurred during signup");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div
-        className="bg-baseBackgroundL1 rounded-lg p-8 w-full max-w-md border border-baseBorderLight"
+        className="bg-baseBackgroundL1 rounded-lg p-4 sm:p-6 lg:p-8 w-full max-w-md border border-baseBorderLight max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-semibold text-white">Login</h2>
+        <div className="flex justify-between items-center mb-4 sm:mb-6">
+          <h2 className="text-xl sm:text-2xl font-semibold text-white">
+            {isEmailLogin && isSignup ? "Sign Up" : "Login"}
+          </h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white transition-colors"
+            className="text-slate-400 hover:text-white transition-colors p-1"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="sm:w-6 sm:h-6"
             >
               <path d="M18 6L6 18"></path>
               <path d="M6 6l12 12"></path>
@@ -155,14 +230,71 @@ export const LoginModal = ({ onClose }: LoginModalProps) => {
                 <p className="text-blue-500">Login with Email</p>
               </div>
             </button>
+
+            <div className="text-center text-sm text-slate-400 mt-4">
+              New to OpenEx?{" "}
+              <button
+                onClick={() => {
+                  setIsEmailLogin(true);
+                  setIsSignup(true);
+                }}
+                className="text-accentBlue hover:text-white transition-colors font-medium"
+              >
+                Sign up with email
+              </button>
+            </div>
           </div>
         ) : (
-          <form onSubmit={handleEmailLogin} className="flex flex-col gap-4">
+          <form onSubmit={isSignup ? handleSignup : handleEmailLogin} className="flex flex-col gap-4">
             {error && (
               <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
                 <p className="text-red-400 text-sm">{error}</p>
               </div>
             )}
+
+            {/* Toggle between Login and Signup */}
+            <div className="flex bg-baseBackgroundL2 rounded-lg p-1">
+              <button
+                type="button"
+                onClick={() => setIsSignup(false)}
+                className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+                  !isSignup
+                    ? "bg-accentBlue text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSignup(true)}
+                className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+                  isSignup
+                    ? "bg-accentBlue text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Sign Up
+              </button>
+            </div>
+
+            {/* Name field - only for signup */}
+            {isSignup && (
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-slate-300">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full bg-baseBackgroundL2 border border-baseBorderLight rounded-lg px-3 sm:px-4 py-3 text-white focus:outline-none focus:border-accentBlue text-base"
+                  placeholder="Enter your full name"
+                  required
+                />
+              </div>
+            )}
+
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium text-slate-300">
                 Email
@@ -171,7 +303,7 @@ export const LoginModal = ({ onClose }: LoginModalProps) => {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-baseBackgroundL2 border border-baseBorderLight rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accentBlue"
+                className="w-full bg-baseBackgroundL2 border border-baseBorderLight rounded-lg px-3 sm:px-4 py-3 text-white focus:outline-none focus:border-accentBlue text-base"
                 placeholder="Enter your email"
                 required
               />
@@ -185,43 +317,69 @@ export const LoginModal = ({ onClose }: LoginModalProps) => {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-baseBackgroundL2 border border-baseBorderLight rounded-lg px-4 py-3 text-white focus:outline-none focus:border-accentBlue"
+                className="w-full bg-baseBackgroundL2 border border-baseBorderLight rounded-lg px-3 sm:px-4 py-3 text-white focus:outline-none focus:border-accentBlue text-base"
                 placeholder="Enter your password"
                 required
+                minLength={6}
               />
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex items-center gap-2 cursor-pointer">
+            {/* Confirm Password - only for signup */}
+            {isSignup && (
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-slate-300">
+                  Confirm Password
+                </label>
                 <input
-                  type="checkbox"
-                  className="w-4 h-4 rounded border-baseBorderLight bg-baseBackgroundL2 text-accentBlue focus:ring-accentBlue"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full bg-baseBackgroundL2 border border-baseBorderLight rounded-lg px-3 sm:px-4 py-3 text-white focus:outline-none focus:border-accentBlue text-base"
+                  placeholder="Confirm your password"
+                  required
+                  minLength={6}
                 />
-                <span className="text-slate-400">Remember me</span>
-              </label>
-              <button
-                type="button"
-                className="text-accentBlue hover:opacity-80"
-              >
-                Forgot password?
-              </button>
-            </div>
+              </div>
+            )}
 
-            <div className="flex flex-col gap-3 mt-2">
+            {/* Remember me - only for login */}
+            {!isSignup && (
+              <div className="flex items-center justify-between text-sm">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="w-4 h-4 rounded border-baseBorderLight bg-baseBackgroundL2 text-accentBlue focus:ring-accentBlue"
+                  />
+                  <span className="text-slate-400">Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  className="text-accentBlue hover:opacity-80"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3 mt-4 sm:mt-2">
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full text-center font-semibold rounded-lg focus:ring-green-200 focus:none focus:outline-none hover:opacity-90 disabled:opacity-80 disabled:hover:opacity-80 disabled:cursor-not-allowed relative overflow-hidden h-[40px] text-sm px-4 py-2"
+                className="w-full text-center font-semibold rounded-lg focus:ring-green-200 focus:none focus:outline-none hover:opacity-90 disabled:opacity-80 disabled:hover:opacity-80 disabled:cursor-not-allowed relative overflow-hidden h-10 sm:h-[40px] text-sm px-4 py-2"
               >
                 <div className="absolute inset-0 bg-green-500 opacity-[16%]"></div>
-                <div className="flex flex-row items-center justify-center gap-4">
+                <div className="flex flex-row items-center justify-center gap-2 sm:gap-4">
                   {isLoading ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
-                      <p className="text-green-500">Signing in...</p>
+                      <div className="w-3 h-3 sm:w-4 sm:h-4 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+                      <p className="text-green-500 text-sm">
+                        {isSignup ? "Creating account..." : "Signing in..."}
+                      </p>
                     </>
                   ) : (
-                    <p className="text-green-500">Login</p>
+                    <p className="text-green-500">
+                      {isSignup ? "Create Account" : "Login"}
+                    </p>
                   )}
                 </div>
               </button>
@@ -229,7 +387,7 @@ export const LoginModal = ({ onClose }: LoginModalProps) => {
               <button
                 type="button"
                 onClick={() => setIsEmailLogin(false)}
-                className="text-slate-400 hover:text-white text-sm transition-colors"
+                className="text-slate-400 hover:text-white text-sm transition-colors py-2"
               >
                 ← Back to other options
               </button>

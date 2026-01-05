@@ -10,6 +10,7 @@ const pgClient = new Client({
     port: 5432,
 });
 pgClient.connect();
+console.log('pgClient connected');
 
 export const klineRouter = Router();
 
@@ -44,6 +45,8 @@ klineRouter.get("/", async (req, res) => {
             trades: x.trades,
             volume: x.volume,
         })));
+
+        console.log(result.rows);
     } catch (err) {
         console.log(err);
         res.status(500).send(err);

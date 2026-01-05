@@ -9,15 +9,24 @@ export function SwapUI({ market }: {market: string}) {
     const [type, setType] = useState('limit');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState<string | null>(null);
     const [postOnly, setPostOnly] = useState(false);
     const [ioc, setIoc] = useState(false);
 
     // For now, using a hardcoded userId. In production, get from auth context
     const userId = "1";
 
+    // Mock user balances - in real app, fetch from API
+    const userBalances = {
+        INR: 100000,
+        BTC: 0.5,
+        ETH: 2.1,
+        USDT: 1000
+    };
+
     const handleSubmit = async () => {
-        if (!price || !quantity) {
-            setError("Please enter both price and quantity");
+        if (!quantity) {
+            setError("Please enter quantity");
             return;
         }
 
@@ -28,11 +37,12 @@ export function SwapUI({ market }: {market: string}) {
 
         setLoading(true);
         setError(null);
+        setSuccess(null);
 
         try {
             // For market orders, price might not be needed (depends on Engine implementation)
             const orderPrice = type === 'market' ? '0' : price;
-            
+
             const result = await createOrder(
                 market,
                 orderPrice,
@@ -42,12 +52,17 @@ export function SwapUI({ market }: {market: string}) {
             );
 
             console.log("Order placed:", result);
-            
+
+            // Show success message
+            setSuccess(`${activeTab.toUpperCase()} order placed successfully!`);
+
             // Clear form on success
             setPrice('');
             setQuantity('');
-            
-            // You could show a success message here
+
+            // Clear success message after 3 seconds
+            setTimeout(() => setSuccess(null), 3000);
+
         } catch (err: any) {
             console.error("Order error:", err);
             setError(err.response?.data?.message || err.message || "Failed to place order");
@@ -64,181 +79,239 @@ export function SwapUI({ market }: {market: string}) {
     };
 
     const handlePercentageClick = (percentage: number) => {
-        // This would calculate based on available balance
-        // For now, just a placeholder
-        const availableBalance = 36.94; // This should come from user balance
-        const calculatedQuantity = (availableBalance * percentage / 100 / parseFloat(price || "1")).toFixed(2);
-        setQuantity(calculatedQuantity);
+        if (type === 'market') {
+            setError("Percentage selection not available for market orders");
+            return;
+        }
+
+        const priceValue = parseFloat(price || "0");
+        if (!priceValue) {
+            setError("Please enter a price first");
+            return;
+        }
+
+        // For buy orders, use INR balance; for sell orders, use crypto balance
+        const baseCurrency = market.split('_')[1]; // e.g., "INR" from "TATA_INR"
+        const availableBalance = userBalances[baseCurrency as keyof typeof userBalances] || 0;
+
+        const maxQuantity = activeTab === 'buy'
+            ? (availableBalance * percentage / 100) / priceValue
+            : availableBalance * percentage / 100;
+
+        setQuantity(maxQuantity.toFixed(6));
     };
 
-    return <div>
-        <div className="flex flex-col">
-            <div className="flex flex-row h-[60px]">
-                <BuyButton activeTab={activeTab} setActiveTab={setActiveTab} />
-                <SellButton activeTab={activeTab} setActiveTab={setActiveTab} />
-            </div>
-            <div className="flex flex-col gap-1">
-                <div className="px-3">
-                    <div className="flex flex-row flex-0 gap-5 undefined">
-                        <LimitButton type={type} setType={setType} />
-                        <MarketButton type={type} setType={setType} />                       
+    return (
+        <div className="w-full max-w-sm mx-auto">
+            {/* Trading Panel */}
+            <div className="bg-baseBackgroundL1 rounded-xl border border-slate-800/50 shadow-2xl overflow-hidden">
+
+                {/* Header with Buy/Sell Tabs */}
+                <div className="flex">
+                    <button
+                        onClick={() => setActiveTab('buy')}
+                        className={`flex-1 py-3 px-4 text-center font-semibold transition-all duration-200 text-sm ${
+                            activeTab === 'buy'
+                                ? 'bg-gradient-to-r from-green-500/20 to-green-600/20 text-green-400 border-b-2 border-green-500'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800/30'
+                        }`}
+                    >
+                        <div className="flex items-center justify-center space-x-1">
+                            <div className={`w-1.5 h-1.5 rounded-full ${activeTab === 'buy' ? 'bg-green-500' : 'bg-slate-600'}`}></div>
+                            <span>Buy</span>
+                        </div>
+                    </button>
+                    <button
+                        onClick={() => setActiveTab('sell')}
+                        className={`flex-1 py-3 px-4 text-center font-semibold transition-all duration-200 text-sm ${
+                            activeTab === 'sell'
+                                ? 'bg-gradient-to-r from-red-500/20 to-red-600/20 text-red-400 border-b-2 border-red-500'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800/30'
+                        }`}
+                    >
+                        <div className="flex items-center justify-center space-x-1">
+                            <div className={`w-1.5 h-1.5 rounded-full ${activeTab === 'sell' ? 'bg-red-500' : 'bg-slate-600'}`}></div>
+                            <span>Sell</span>
+                        </div>
+                    </button>
+                </div>
+
+                {/* Order Type Selector */}
+                <div className="px-4 py-3 border-b border-slate-800/50">
+                    <div className="flex bg-slate-800/50 rounded-lg p-0.5">
+                        <button
+                            onClick={() => setType('limit')}
+                            className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-all duration-200 ${
+                                type === 'limit'
+                                    ? 'bg-accentBlue text-white shadow-lg'
+                                    : 'text-slate-400 hover:text-white'
+                            }`}
+                        >
+                            Limit
+                        </button>
+                        <button
+                            onClick={() => setType('market')}
+                            className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-all duration-200 ${
+                                type === 'market'
+                                    ? 'bg-accentBlue text-white shadow-lg'
+                                    : 'text-slate-400 hover:text-white'
+                            }`}
+                        >
+                            Market
+                        </button>
                     </div>
                 </div>
-                <div className="flex flex-col px-3">
+
+                {/* Main Form */}
+                <div className="p-4 space-y-4">
+
+                    {/* Status Messages */}
                     {error && (
-                        <div className="mb-2 p-2 bg-red-900/20 border border-red-500 rounded text-red-400 text-xs">
-                            {error}
+                        <div className="flex items-start space-x-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
+                            <div className="w-4 h-4 text-red-500 mt-0.5">⚠️</div>
+                            <p className="text-red-400 text-xs">{error}</p>
                         </div>
                     )}
-                    <div className="flex flex-col flex-1 gap-3 text-baseTextHighEmphasis">
-                        <div className="flex flex-col gap-3">
-                            <div className="flex items-center justify-between flex-row">
-                                <p className="text-xs font-normal text-baseTextMedEmphasis">Available Balance</p>
-                                <p className="font-medium text-xs text-baseTextHighEmphasis">36.94 USDC</p>
+
+                    {success && (
+                        <div className="flex items-start space-x-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
+                            <div className="w-4 h-4 text-green-500 mt-0.5">✅</div>
+                            <p className="text-green-400 text-xs">{success}</p>
+                        </div>
+                    )}
+
+                   
+
+                    {/* Price Input - Only for Limit Orders */}
+                    {type === 'limit' && (
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-300 flex items-center">
+                                Price
+                                <span className="ml-2 text-xs text-slate-500">(₹ per unit)</span>
+                            </label>
+                            <div className="relative">
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    value={price}
+                                    onChange={(e) => setPrice(e.target.value)}
+                                    className="w-full h-8 bg-slate-800/50 border border-slate-600 rounded-lg px-3 pr-8 text-white placeholder-slate-500 focus:border-accentBlue focus:ring-2 focus:ring-accentBlue/20 transition-all duration-200 text-right text-sm font-medium [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield]"
+                                />
+                                <div className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-xs">
+                                    ₹
+                                </div>
                             </div>
                         </div>
-                        {type === 'limit' && (
-                            <div className="flex flex-col gap-2">
-                                <p className="text-xs font-normal text-baseTextMedEmphasis">
-                                    Price
-                                </p>
-                                <div className="flex flex-col relative">
-                                    <input 
-                                        step="0.01" 
-                                        placeholder="0" 
-                                        className="h-12 rounded-lg border-2 border-solid border-baseBorderLight bg-[var(--background)] pr-12 text-right text-2xl leading-9 text-[$text] placeholder-baseTextMedEmphasis ring-0 transition focus:border-accentBlue focus:ring-0" 
-                                        type="number" 
-                                        value={price}
-                                        onChange={(e) => setPrice(e.target.value)}
-                                    />
-                                    <div className="flex flex-row absolute right-1 top-1 p-2">
-                                        <div className="relative">
-                                            <img src="/usdc.webp" className="w-6 h-6" />
-                                        </div>
-                                    </div>
-                                </div>
+                    )}
+
+                    {/* Quantity Input */}
+                    <div className="space-y-1">
+                        <label className="text-xs font-medium text-slate-300">
+                            Quantity
+                        </label>
+                        <div className="relative">
+                            <input
+                                type="number"
+                                step="0.000001"
+                                placeholder="0.000000"
+                                value={quantity}
+                                onChange={(e) => setQuantity(e.target.value)}
+                                className="w-full h-8 bg-slate-800/50 border border-slate-600 rounded-lg px-3 text-white placeholder-slate-500 focus:border-accentBlue focus:ring-2 focus:ring-accentBlue/20 transition-all duration-200 text-right text-sm font-medium [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield]"
+                            />
+                        </div>
+
+                        {/* Total Value Display */}
+                        {price && quantity && (
+                            <div className="flex justify-between items-center mt-1 p-2 bg-slate-800/30 rounded-lg">
+                                <span className="text-xs text-slate-400">Total:</span>
+                                <span className="text-sm font-semibold text-white">
+                                    ₹{calculateTotal()}
+                                </span>
                             </div>
                         )}
                     </div>
-                    <div className="flex flex-col gap-2">
-                        <p className="text-xs font-normal text-baseTextMedEmphasis">
-                            Quantity
-                        </p>
-                        <div className="flex flex-col relative">
-                            <input 
-                                step="0.01" 
-                                placeholder="0" 
-                                className="h-12 rounded-lg border-2 border-solid border-baseBorderLight bg-[var(--background)] pr-12 text-right text-2xl leading-9 text-[$text] placeholder-baseTextMedEmphasis ring-0 transition focus:border-accentBlue focus:ring-0" 
-                                type="number" 
-                                value={quantity}
-                                onChange={(e) => setQuantity(e.target.value)}
-                            />
-                            <div className="flex flex-row absolute right-1 top-1 p-2">
-                                <div className="relative">
-                                    <img src="/sol.webp" className="w-6 h-6" />
-                                </div>
+
+                    {/* Percentage Buttons */}
+                    {type === 'limit' && (
+                        <div className="space-y-1">
+                            <label className="text-xs font-medium text-slate-300">Quick Select</label>
+                            <div className="grid grid-cols-4 gap-1">
+                                {[25, 50, 75, 100].map((percentage) => (
+                                    <button
+                                        key={percentage}
+                                        onClick={() => handlePercentageClick(percentage)}
+                                        className="py-1.5 px-2 bg-slate-800/50 hover:bg-accentBlue/20 border border-slate-600 hover:border-accentBlue rounded text-xs font-medium text-slate-300 hover:text-accentBlue transition-all duration-200"
+                                    >
+                                        {percentage === 100 ? 'Max' : `${percentage}%`}
+                                    </button>
+                                ))}
                             </div>
                         </div>
-                        <div className="flex justify-end flex-row">
-                            <p className="font-medium pr-2 text-xs text-baseTextMedEmphasis">≈ {calculateTotal()} USDC</p>
-                        </div>
-                        <div className="flex justify-center flex-row mt-2 gap-3">
-                            <div 
-                                className="flex items-center justify-center flex-row rounded-full px-[16px] py-[6px] text-xs cursor-pointer bg-baseBackgroundL2 hover:bg-baseBackgroundL3"
-                                onClick={() => handlePercentageClick(25)}
-                            >
-                                25%
-                            </div>
-                            <div 
-                                className="flex items-center justify-center flex-row rounded-full px-[16px] py-[6px] text-xs cursor-pointer bg-baseBackgroundL2 hover:bg-baseBackgroundL3"
-                                onClick={() => handlePercentageClick(50)}
-                            >
-                                50%
-                            </div>
-                            <div 
-                                className="flex items-center justify-center flex-row rounded-full px-[16px] py-[6px] text-xs cursor-pointer bg-baseBackgroundL2 hover:bg-baseBackgroundL3"
-                                onClick={() => handlePercentageClick(75)}
-                            >
-                                75%
-                            </div>
-                            <div 
-                                className="flex items-center justify-center flex-row rounded-full px-[16px] py-[6px] text-xs cursor-pointer bg-baseBackgroundL2 hover:bg-baseBackgroundL3"
-                                onClick={() => handlePercentageClick(100)}
-                            >
-                                Max
-                            </div>
-                        </div>
-                    </div>
-                    <button 
-                        type="button" 
-                        className={`font-semibold focus:ring-blue-200 focus:none focus:outline-none text-center h-12 rounded-xl text-base px-4 py-2 my-4 ${
-                            activeTab === 'buy' 
-                                ? 'bg-greenPrimaryButtonBackground text-greenPrimaryButtonText' 
-                                : 'bg-red-600 text-white'
-                        } active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed`}
-                        onClick={handleSubmit}
-                        disabled={loading || !price || !quantity}
-                    >
-                        {loading ? 'Placing...' : activeTab === 'buy' ? 'Buy' : 'Sell'}
-                    </button>
-                    <div className="flex justify-between flex-row mt-1">
-                        <div className="flex flex-row gap-2">
-                            <div className="flex items-center">
-                                <input 
-                                    className="form-checkbox rounded border border-solid border-baseBorderMed bg-base-950 font-light text-transparent shadow-none shadow-transparent outline-none ring-0 ring-transparent checked:border-baseBorderMed checked:bg-base-900 checked:hover:border-baseBorderMed focus:bg-base-900 focus:ring-0 focus:ring-offset-0 focus:checked:border-baseBorderMed cursor-pointer h-5 w-5" 
-                                    id="postOnly" 
-                                    type="checkbox" 
+                    )}
+
+                    {/* Advanced Options */}
+                    <div className="space-y-2">
+                        <label className="text-xs font-medium text-slate-300">Order Options</label>
+                        <div className="space-y-1">
+                            <label className="flex items-center space-x-2 cursor-pointer group">
+                                <input
+                                    type="checkbox"
                                     checked={postOnly}
                                     onChange={(e) => setPostOnly(e.target.checked)}
+                                    className="w-3 h-3 text-accentBlue bg-slate-800 border-slate-600 rounded focus:ring-accentBlue focus:ring-2"
                                 />
-                                <label className="ml-2 text-xs">Post Only</label>
-                            </div>
-                            <div className="flex items-center">
-                                <input 
-                                    className="form-checkbox rounded border border-solid border-baseBorderMed bg-base-950 font-light text-transparent shadow-none shadow-transparent outline-none ring-0 ring-transparent checked:border-baseBorderMed checked:bg-base-900 checked:hover:border-baseBorderMed focus:bg-base-900 focus:ring-0 focus:ring-offset-0 focus:checked:border-baseBorderMed cursor-pointer h-5 w-5" 
-                                    id="ioc" 
-                                    type="checkbox" 
+                                <div>
+                                    <span className="text-xs text-slate-300 group-hover:text-white">Post Only</span>
+                                    <p className="text-xs text-slate-500">Only add to order book</p>
+                                </div>
+                            </label>
+                            <label className="flex items-center space-x-2 cursor-pointer group">
+                                <input
+                                    type="checkbox"
                                     checked={ioc}
                                     onChange={(e) => setIoc(e.target.checked)}
+                                    className="w-3 h-3 text-accentBlue bg-slate-800 border-slate-600 rounded focus:ring-accentBlue focus:ring-2"
                                 />
-                                <label className="ml-2 text-xs">IOC</label>
-                            </div>
+                                <div>
+                                    <span className="text-xs text-slate-300 group-hover:text-white">IOC</span>
+                                    <p className="text-xs text-slate-500">Execute immediately or cancel</p>
+                                </div>
+                            </label>
                         </div>
+                    </div>
+
+                    {/* Submit Button */}
+                    <button
+                        onClick={handleSubmit}
+                        disabled={loading || !quantity || (type === 'limit' && !price)}
+                        className={`w-full h-10 rounded-lg font-bold text-sm transition-all duration-200 transform ${
+                            activeTab === 'buy'
+                                ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white shadow-lg shadow-green-500/25'
+                                : 'bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white shadow-lg shadow-red-500/25'
+                        } disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none active:scale-95`}
+                    >
+                        {loading ? (
+                            <div className="flex items-center justify-center space-x-1">
+                                <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                <span>Placing...</span>
+                            </div>
+                        ) : (
+                            <div className="flex items-center justify-center space-x-1">
+                                <span>{activeTab === 'buy' ? '🛒' : '📈'}</span>
+                                <span>{activeTab === 'buy' ? 'Buy' : 'Sell'}</span>
+                            </div>
+                        )}
+                    </button>
+
+                    {/* Market Info */}
+                    <div className="text-center pt-2 border-t border-slate-800/50">
+                        <p className="text-xs text-slate-500">
+                            {market.replace('_', '/')} • Demo
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-</div>
-}
-
-function LimitButton({ type, setType }: { type: string, setType: any }) {
-    return <div className="flex flex-col cursor-pointer justify-center py-2" onClick={() => setType('limit')}>
-    <div className={`text-sm font-medium py-1 border-b-2 ${type === 'limit' ? "border-accentBlue text-baseTextHighEmphasis" : "border-transparent text-baseTextMedEmphasis hover:border-baseTextHighEmphasis hover:text-baseTextHighEmphasis"}`}>
-        Limit
-    </div>
-</div>
-}
-
-function MarketButton({ type, setType }: { type: string, setType: any }) {
-    return  <div className="flex flex-col cursor-pointer justify-center py-2" onClick={() => setType('market')}>
-    <div className={`text-sm font-medium py-1 border-b-2 ${type === 'market' ? "border-accentBlue text-baseTextHighEmphasis" : "border-b-2 border-transparent text-baseTextMedEmphasis hover:border-baseTextHighEmphasis hover:text-baseTextHighEmphasis"} `}>
-        Market
-    </div>
-    </div>
-}
-
-function BuyButton({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: any }) {
-    return <div className={`flex flex-col mb-[-2px] flex-1 cursor-pointer justify-center border-b-2 p-4 ${activeTab === 'buy' ? 'border-b-greenBorder bg-greenBackgroundTransparent' : 'border-b-baseBorderMed hover:border-b-baseBorderFocus'}`} onClick={() => setActiveTab('buy')}>
-        <p className="text-center text-sm font-semibold text-greenText">
-            Buy
-        </p>
-    </div>
-}
-
-function SellButton({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: any }) {
-    return <div className={`flex flex-col mb-[-2px] flex-1 cursor-pointer justify-center border-b-2 p-4 ${activeTab === 'sell' ? 'border-b-redBorder bg-redBackgroundTransparent' : 'border-b-baseBorderMed hover:border-b-baseBorderFocus'}`} onClick={() => setActiveTab('sell')}>
-        <p className="text-center text-sm font-semibold text-redText">
-            Sell
-        </p>
-    </div>
+    );
 }
